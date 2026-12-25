@@ -8,7 +8,7 @@ function award(v,label){
  if(v>1){$('toast').innerText=label+'  +'+v;until=s.t+1.15}
 }
 function run(id=0,b=0){
- test=id;B=b;s=start(id?123:crypto.getRandomValues(new Uint32Array(1))[0],id,b);until=0;screenMode('play')
+ test=id;B=b;s=start(id?123:crypto.getRandomValues(new Uint32Array(1))[0],id,b);until=0;slowFrames=0;screenMode('play')
 }
 function price(j){return [24,55,105,185,300][data.L[j]]}
 function buy(j){if(price(j)<=data.cash){data.cash-=price(j);data.L[j]++;save();screenMode('garage')}}
@@ -34,8 +34,9 @@ $('menu').onclick=()=>screenMode('pause')
 onkeydown=e=>{if(e.key=='ArrowRight')gas=true;if(e.key=='ArrowLeft')back=true}
 onkeyup=e=>{if(e.key=='ArrowRight')gas=false;if(e.key=='ArrowLeft')back=false}
 onblur=()=>{if(mode=='play')screenMode('pause')}
-let last=0,acc=0
+let slowFrames=0,last=0,acc=0
 function frame(now){
+ if(mode=="play"&&s.t>1.5&&s.t<4&&now-last>48&&++slowFrames===12)renderer.setPixelRatio(min(.8,renderer.getPixelRatio()))
  acc+=min(.13,(now-last)/1000);last=now
  while(acc>=dt){
  if(mode=='play'){

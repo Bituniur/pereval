@@ -13,7 +13,7 @@ function road(s,x){
  case 3:h=d<10?5*R(2,10)**2:0;break
  case 4:h=abs(d-12)<1.9?gap:1;break
  case 7:h=b?(abs(d-12-2*phase)<4?.6*cos(t):gap):0;break
- case 8:h=d%7*.28;break
+ case 8:h=d%7*(i===0&&!s.id?.14:.28);break
  case 9:h=d<8?0:-3.6*(1-R(14,22));break
  case 10:h=d<9?1.5*(1-R(3,9)**2):d<11?gap:-1;break
  case 11:h=10*R(0,20);break

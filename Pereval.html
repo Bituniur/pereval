@@ -95,7 +95,7 @@ function road(s,x){
  case 3:h=d<10?5*R(2,10)**2:0;break
  case 4:h=abs(d-12)<1.9?gap:1;break
  case 7:h=b?(abs(d-12-2*phase)<4?.6*cos(t):gap):0;break
- case 8:h=d%7*.28;break
+ case 8:h=d%7*(i===0&&!s.id?.14:.28);break
  case 9:h=d<8?0:-3.6*(1-R(14,22));break
  case 10:h=d<9?1.5*(1-R(3,9)**2):d<11?gap:-1;break
  case 11:h=10*R(0,20);break
@@ -176,7 +176,7 @@ scene.fog=new T.Fog(0xffe6be,24,85)
 scene.add(new T.HemisphereLight(0xfffaff,0x9092a3,2))
 let sun=new T.DirectionalLight(0xffedcc,2.1);sun.position.set(-6,9,5);scene.add(sun)
 let batches=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16).rotateX(PI/2),new T.ConeGeometry(.65,1,7),new T.DodecahedronGeometry(.55)].map(g=>{
- let m=new T.InstancedMesh(g,new T.MeshStandardMaterial({flatShading:true}),1300);m.frustumCulled=false;scene.add(m);return m})
+ let m=new T.InstancedMesh(g,new T.MeshLambertMaterial({flatShading:true}),1300);m.frustumCulled=false;scene.add(m);return m})
 const temp=new T.Object3D(),ink=new T.Color()
 function draw(x,y,z,w,h,l,c,r=0,b=0){
  let m=batches[b];temp.position.set(x,y,z);temp.scale.set(w,h,l);temp.rotation.z=r;temp.updateMatrix();m.setMatrixAt(m.count,temp.matrix);m.setColorAt(m.count++,ink.set(c))
@@ -257,7 +257,7 @@ function award(v,label){
  if(v>1){$('toast').innerText=label+'  +'+v;until=s.t+1.15}
 }
 function run(id=0,b=0){
- test=id;B=b;s=start(id?123:crypto.getRandomValues(new Uint32Array(1))[0],id,b);until=0;screenMode('play')
+ test=id;B=b;s=start(id?123:crypto.getRandomValues(new Uint32Array(1))[0],id,b);until=0;slowFrames=0;screenMode('play')
 }
 function price(j){return [24,55,105,185,300][data.L[j]]}
 function buy(j){if(price(j)<=data.cash){data.cash-=price(j);data.L[j]++;save();screenMode('garage')}}
@@ -283,8 +283,9 @@ $('menu').onclick=()=>screenMode('pause')
 onkeydown=e=>{if(e.key=='ArrowRight')gas=true;if(e.key=='ArrowLeft')back=true}
 onkeyup=e=>{if(e.key=='ArrowRight')gas=false;if(e.key=='ArrowLeft')back=false}
 onblur=()=>{if(mode=='play')screenMode('pause')}
-let last=0,acc=0
+let slowFrames=0,last=0,acc=0
 function frame(now){
+ if(mode=="play"&&s.t>1.5&&s.t<4&&now-last>48&&++slowFrames===12)renderer.setPixelRatio(min(.8,renderer.getPixelRatio()))
  acc+=min(.13,(now-last)/1000);last=now
  while(acc>=dt){
  if(mode=='play'){

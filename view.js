@@ -4,7 +4,7 @@ scene.fog=new T.Fog(0xffe6be,24,85)
 scene.add(new T.HemisphereLight(0xfffaff,0x9092a3,2))
 let sun=new T.DirectionalLight(0xffedcc,2.1);sun.position.set(-6,9,5);scene.add(sun)
 let batches=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16).rotateX(PI/2),new T.ConeGeometry(.65,1,7),new T.DodecahedronGeometry(.55)].map(g=>{
- let m=new T.InstancedMesh(g,new T.MeshStandardMaterial({flatShading:true}),1300);m.frustumCulled=false;scene.add(m);return m})
+ let m=new T.InstancedMesh(g,new T.MeshLambertMaterial({flatShading:true}),1300);m.frustumCulled=false;scene.add(m);return m})
 const temp=new T.Object3D(),ink=new T.Color()
 function draw(x,y,z,w,h,l,c,r=0,b=0){
  let m=batches[b];temp.position.set(x,y,z);temp.scale.set(w,h,l);temp.rotation.z=r;temp.updateMatrix();m.setMatrixAt(m.count,temp.matrix);m.setColorAt(m.count++,ink.set(c))
