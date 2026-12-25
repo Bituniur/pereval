@@ -17,7 +17,7 @@ function screenMode(m){
  $('menu').hidden=m!='play'
  let restart='<button class=go onclick="run()">Новый заезд →</button>',garage='<button onclick="screenMode(\'garage\')">В гараж</button>',lab='<button onclick="screenMode(\'lab\')">Полигон · 50 препятствий</button>'
  if(m=='garage'){
- s=start(111);test=0
+ s=start(111);s.y=.985;test=0
  panel.innerHTML='<div class=card><div class=row><h2>Гараж</h2><small>Рекорд '+floor(data.best)+' м</small></div>'+labels.map((l,j)=>'<button class=row onclick="buy('+j+')" '+(price(j)<=data.cash?'':'disabled')+'><span>'+l+'</span><span>'+'▰'.repeat(data.L[j])+'▱'.repeat(5-data.L[j])+'</span><b>'+(price(j)||'MAX')+'</b></button>').join('')+restart+lab+'</div>'
  }else if(m=='lab'){
  panel.innerHTML='<div class=card><h2>Полигон</h2>Без начисления монет · seed 123<select id=region>'+regions.map((l,i)=>'<option '+(i==B?'selected':'')+'>'+l+'</option>').join('')+'</select><select id=trial>'+names.map((l,i)=>'<option '+(i+1==test?'selected':'')+'>'+(i+1)+' · '+l+'</option>').join('')+'</select><button class=go onclick="run($(\'trial\').selectedIndex+1,$(\'region\').selectedIndex)">Испытать</button>'+garage+'</div>'

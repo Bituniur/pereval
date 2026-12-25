@@ -26,7 +26,7 @@ function drive(s,p,L,ground=hill,e={},award=()=>{}){
  let brake=p*v<0,force=p*(brake?16:6.8+power*1.65)*cl(1-(brake?0:abs(v)/(p<0?7:15+speed*3))**4,0,1)
  F+=cl(force,-(8+grip*2)*(e.grip??1),(8+grip*2)*(e.grip??1))-(p?.045:.27)*v
  T+=force*.14-w*(1+handling*.45)
- if(s.air>.44&&C>.55&&u>-19)award(3+floor(s.air*4)+20*floor(abs(s.turn)/6),'Прыжок')
+ if(y+.62*C>=ground(s,x-.62*S)&&s.air>.44&&C>.55&&u>-19)award(3+floor(s.air*4)+20*floor(abs(s.turn)/6),'Прыжок')
  s.air=s.turn=0
  }else{s.air+=dt;s.turn+=w*dt;s.w=spin(w,p,handling)}
  s.w=cl(s.w+T*dt/1.35,-5.8,5.8);s.a+=s.w*dt
@@ -35,5 +35,5 @@ function drive(s,p,L,ground=hill,e={},award=()=>{}){
  s.x=max(-4,x+s.v*dt);s.y+=s.u*dt;s.t+=dt;s.far=max(s.far,s.x)
  if(s.x<=-4)s.v=max(0,s.v)
  if(y<hill(s,x)-12||y+.62*C<ground(s,x+.62*-S)||e.hit)s.dead=true
- s.cx+=(x+2.6+v*.39-s.cx)*dt*6;s.cy+=(y+cl((hill(s,x+7)-y)*.38,-2,2)-s.cy)*dt*4;s.z+=(17+abs(v)*.72-s.z)*dt*2
+ s.cx+=(x+1.35+v*.262-s.cx)*dt*9;s.cy+=(y+cl((hill(s,x+7)-y)*.38,-2,2)-s.cy)*dt*4;s.z+=(17+abs(v)*.72-s.z)*dt*2
 }

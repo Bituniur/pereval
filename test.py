@@ -17,3 +17,22 @@ with sync_playwright() as pw:
  hold()
  print(p.evaluate('[s.x,s.v,gas]'))
  p.screenshot(path='/tmp/r.png')
+ seed=p.evaluate('s.seed')
+ p.locator('#menu').tap()
+ p.get_by_text('Новый заезд').tap()
+ assert p.evaluate('s.seed')!=seed
+ p.evaluate('s.y=-18')
+ p.wait_for_function('mode=="dead"')
+ p.get_by_text('В гараж').tap()
+ p.evaluate('data.cash=30;screenMode("garage")')
+ p.get_by_text('Тяга').tap()
+ p.reload()
+ assert p.evaluate('[data.cash,data.L[0]]')==[6,1]
+ p.get_by_text('Полигон').tap()
+ for j in range(50):
+  p.select_option('#region',index=j%8)
+  p.select_option('#trial',index=j)
+  p.get_by_text('Испытать').tap()
+  assert p.evaluate('[s.id,s.b]')==[j+1,j%8]
+  p.evaluate('s.x=24;s.cx=24;s.y=road(s,24)+1;paint(s,data.L);screenMode("lab")')
+ print('offline 50/50')

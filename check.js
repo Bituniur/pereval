@@ -11,3 +11,10 @@ for(let n=1;n<=50;n++){
  let s=start(123,n,n%8)
  for(let j=0;j<320;j++){s.x=j/8;s.y=hill(s,s.x)+1;tick(s,1,[1,1,1,1,1],()=>{});ok(Number.isFinite(s.y+s.a+road(s,s.x)))}
 }
+let jump=start(42),prize=0
+jump.y=6
+for(let i=0;i<60;i++)drive(jump,0,[0,0,0,0,0],hill,{},v=>prize+=v)
+ok.equal(prize,0)
+for(let i=0;i<60;i++)drive(jump,0,[0,0,0,0,0],hill,{},v=>prize+=v)
+ok(prize>0)
+for(let i=0;i<8;i++)ok.equal(floor(biome(jump,i*275)),i)

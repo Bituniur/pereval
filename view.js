@@ -14,9 +14,9 @@ function paint(s,L){
  for(let m of batches)m.count=0
  let f=biome(s,s.x),i=floor(f)%8,mix=A=>new T.Color(A[i]).lerp(new T.Color(A[(i+1)%8]),cl((f-floor(f)-.73)/.27,0,1)),top=mix(grass),rock=top.clone().multiplyScalar(.34),base=hill(s,s.x)
  scene.background=mix(skies)
- let z=(mode=='garage'?10:s.z)*max(1,.51/cam.aspect),cx=mode=='garage'?s.x:s.cx,cy=mode=='garage'?s.y-1.6:s.cy
+ let z=(mode=='garage'?10:s.z)*max(1,.51/cam.aspect),cx=mode=='garage'?s.x:s.cx,cy=mode=='garage'?s.y-1.66:s.cy
  cam.position.set(cx-2.4,cy+z*.213,z);cam.lookAt(cx,cy,0)
- draw(cx+12,cy+16,-42,7,7,.2,0xfff7cd,1)
+ draw(cx+12,cy+16,-42,7,7,.2,0xfff7cd,0,1)
  for(let j=floor(cx/5)-16;j<cx/5+17;j++){
  let r=rand(s,j+217),h=12+24*r
  draw(j*5,base-10,-24-r*19,21,h,17,rock,0,2)
@@ -58,7 +58,7 @@ function paint(s,L){
  for(let j of [-1,1]){
  part(-.24+j*.405,.68,.76,.71,.56,.05,0x214760)
  part(j*1.52,.15,.84,.27,.2,.08,j==1?0xfff7bf:0x9f1737)
- let h=s.wheels[(j+1)/2]
+ let h=mode=='garage'?.56:s.wheels[(j+1)/2]
  part(j*1.03,-h/2,.84,.14,h,.11,L[4]?0xffda49:0xadbacc)
  for(let k of [-1,1])part(j*1.03,-h,k*.8,.89,.89,.46+L[3]*.04,dark,-s.x/.43,1)
  part(j*1.03,-h,1.15,.55,.55,.1,L[2]?0x58ecc4:0xd9e1eb,0,1)
