@@ -1,5 +1,8 @@
 {
   "dependencies": {
     "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^133.0.0"
   }
 }

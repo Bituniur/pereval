@@ -1,0 +1,13 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Перевал</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:#fff;font:700 15px system-ui;background:#143349}
+canvas,#ui{position:fixed;inset:0}#ui{padding:max(16px,env(safe-area-inset-top)) 16px 20px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(#0b2036ba,transparent 25%,transparent 62%,#091e36bc)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}button,select{font:inherit;color:white;border:1px solid #ffffff36;border-radius:16px;background:#10293ee8;padding:14px;cursor:pointer}button:active,.down{transform:translateY(3px);filter:brightness(.76)}
+b{color:#ffdc68}strong{font-size:30px;letter-spacing:-1px}small{font-size:11px;letter-spacing:1.6px;text-transform:uppercase}
+#toast{text-align:center;height:24px;color:#ffe579;text-shadow:0 2px 6px #18394a}
+#panel{width:min(100%,440px);margin:0 auto;padding-bottom:env(safe-area-inset-bottom)}
+#panel button,select{width:100%;margin-top:5px}.go{background:#70f1c0;color:#07343a}.ped button{height:clamp(72px,14vh,130px);font-size:18px}.stop{background:#d54a3c}
+.card{background:#0b2338ef;border:1px solid #ffffff26;border-radius:22px;padding:14px;max-height:58vh;overflow:auto;touch-action:pan-y}.card button{padding:10px;touch-action:pan-y}.card .row{font-size:14px}button:disabled{opacity:.64}h2{margin:0 0 6px}
+</style><canvas></canvas><div id=ui><div><div class=row><div id=info></div><div><b id=bank></b> <button id=menu>Ⅱ</button></div></div><p id=hint></p><div id=toast></div></div><div id=panel></div></div>
+<script>
