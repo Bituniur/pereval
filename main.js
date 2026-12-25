@@ -49,7 +49,7 @@ function frame(now){
  $('info').innerHTML=mode=='garage'?'<small>Экспедиция / 01</small><br><strong>ПЕРЕВАЛ</strong>':'<strong>'+floor(s.far)+' м</strong>　'+floor(abs(s.v)*3.6)+' км/ч'
  $('bank').innerText='● '+data.cash
  $('hint').innerText=!storage?'Хранилище недоступно':mode=='garage'?'':regions[floor(biome(s,s.x))%8]+(d>-16&&d<25?'  /  '+names[n-1]:'')
- if(s.t>until)$('toast').innerText=''
+ if(s.t>until)$('toast').innerText=['','Попутный ветер','Дождь · скользко','Золотая полоса ×4'][eventAt(s)]
  paint(s,data.L);requestAnimationFrame(frame)
 }
 screenMode('garage');requestAnimationFrame(frame)

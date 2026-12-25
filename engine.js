@@ -1,6 +1,6 @@
 const {sin,cos,abs,min,max,atan,PI,floor}=Math,cl=(x,a,b)=>max(a,min(x,b)),dt=1/120
 function spin(w,p,h){
- if(!p||abs(w)<.045)return w
+ if(!p||abs(w)<.045&&w*p<0)return w
  return w*p<0?Math.sign(w)*min(5.8,abs(w)*(1+dt*(2+h*.3))):Math.sign(w)*max(0,abs(w)-dt*(5+h))
 }
 function start(seed,id=0,b=0){

@@ -17,6 +17,12 @@ with sync_playwright() as pw:
  hold()
  print(p.evaluate('[s.x,s.v,gas]'))
  p.screenshot(path='/tmp/r.png')
+ p.evaluate('s.x=0;s.y=6;s.v=0;s.u=0;s.a=0;s.w=0;s.air=0')
+ cash=p.evaluate('data.cash')
+ p.wait_for_function('s.air>.22')
+ assert p.evaluate('data.cash')==cash
+ p.wait_for_function('s.air===0')
+ assert p.evaluate('data.cash')>cash
  seed=p.evaluate('s.seed')
  p.locator('#menu').tap()
  p.get_by_text('Новый заезд').tap()

@@ -26,7 +26,7 @@ function road(s,x){
  case 20:h=3*R(0,19);break
  case 21:h=b?(d-12)*cl((12-zone(s,s.x).d)*.048,-.22,.22):0;break
  case 22:h=b?-sin((d-5)*PI/14)*(1.4+.24*sin(t*5)):0;break
- case 23:case 35:h=Math.sqrt(max(0,16-(d-12)**2))*.67+(n==35&&abs(d-12)<4?.27*cos(d*5-t*6):0);break
+ case 23:case 35:h=Math.sqrt(max(0,16-(d-12)**2))*.67+(n==35&&abs(d-12)<4?.16*cos(d*5-t*6):0);break
  case 25:case 42:case 49:h=b?-fall*fall*(n==25?6:n==42?13:9):0;if(n==49)h+=1.1*edge;break
  case 26:h=b?(d-5)*.24*(1+phase):0;break
  case 29:h=b?max(0,sin(t*3+part))*1.65:0;break
@@ -76,8 +76,15 @@ function tick(s,p,L,award){
  else if(a.type=='log'){s.u=max(s.u,3);e.drag=.6}
  else e.hit=true
  }}
+ if(eventAt(s)==1)e.force=(e.force||0)+3
+ if(eventAt(s)==2)e.grip=.58
  drive(s,p,L,road,e,award)
  if(d>24&&!f['pass'+i]){f['pass'+i]=1;award(8,'Участок')}
  let j=Math.round(s.x/5)
- if(j>0&&!f['coin'+j]&&abs(j*5-s.x)<1&&abs(s.y-road(s,j*5)-1.4)<1.55){f['coin'+j]=1;award(rand(s,j+92)<.12?5:1,'Монета')}
+ if(j>0&&!f['coin'+j]&&abs(j*5-s.x)<1&&abs(s.y-road(s,j*5)-1.4)<1.55){f['coin'+j]=1;award(eventAt(s)==3?4:rand(s,j+92)<.12?5:1,'Монета')}
+}
+function eventAt(s){
+ let j=floor(s.x/70)
+ if(s.id||j<1||s.x%70>19)return 0
+ return floor(rand(s,j+801)*4)
 }

@@ -37,7 +37,8 @@ function paint(s,L){
  let x=j/4,y=road(s,x),Y=road(s,x+.25),{d,n,i:key,t}=zone(s,x),active=d>2&&d<23,bridge=active&&[4,7,21,22,25,26,31,33,34,42].includes(n)
  if(!seen.has(key)){seen.add(key);for(let o of objects(s,x)){
  draw(o.x,o.y,0,o.w,o.h,2,o.type=='box'?0xbe742d:o.type=='rock'?0x616977:o.type=='log'?0x945330:0xe24534,t*(o.type=='log'||n==28?2:0),o.type=='rock'?3:['ball','log'].includes(o.type)?1:0)
- if(n==24||n==27)draw(o.x,o.y+5,-.4,.15,10,.15,0x354455)
+ if(n==28||n==24){let dx=x-d+12-o.x,dy=hill(s,x-d+12)+(n==28?3.7:7)-o.y;draw(o.x+dx/2,o.y+dy/2,-.4,.16,Math.hypot(dx,dy),.18,0x263345,-Math.atan2(dx,dy))}
+ if(n==27)draw(o.x,o.y+5,-.4,.15,10,.15,0x354455)
  }}
  if(y<base-22)continue
  let c=active?({15:0xf7bd56,16:d%6<4?0x92eaff:top,30:0x314652,36:0x705238,37:0xffffff,38:0x75dbff,39:0x26263b,40:0x3086cd,42:0xa6efff,44:0xeab454,48:0x805241,50:0x2082bd})[n]:null
@@ -45,6 +46,7 @@ function paint(s,L){
  draw(x+.125,(y+Y)/2-.13,0,.03+Math.hypot(.25,Y-y),.32,4,c??(bridge?0xc88045:top),atan((Y-y)*4))
  if(j%5==0)draw(x,y-.15,2.02,.52,.11,.08,bridge?0xffdc69:0xffe8bc)
  if(active&&[40,50,36,37].includes(n))draw(x,y+.21,-.54,.27,.54,3,c)
+ if(active&&n==30&&j%4==0)draw(x-(t*3)%1,y+.05,1,.34,.06,2,0xffdb66)
  if(active&&n==46&&sin(t*4+d*.8)>.4)draw(x,y+1,-1,.22,2.6,.18,0xabf8ff)
  if(active&&[23,35].includes(n)&&abs(d-12)<.13){
  draw(x,y-3,2.1,6,6,.22,0x39536b,t,1)
@@ -68,7 +70,8 @@ function paint(s,L){
  part(1.63,.18,0,.08,.23,1.41,0xfff3bd)
  for(let k=0;k<L[0];k++)part(.77+k*.15,.42,0,.105,.17,1,dark)
  if(L[1])part(-1.47,.5+L[1]*.06,0,.49,.14,1.88,dark,.24)
- if(abs(s.v)>11||zone(s,s.x).n==45)for(let k=0;k<15;k++)draw(cx+10-(k*13+s.t*21)%20,cy+sin(k*19)*6,2,1.2,.018,.02,0xfffadd)
+ if(eventAt(s)==2)for(let k=0;k<62;k++)draw(cx+sin(k*467)*10,cy+10-(k*13+s.t*18)%20,2,.019,.42,.02,0xc0eaff,-.23)
+ if(abs(s.v)>11||eventAt(s)==1||zone(s,s.x).n==45)for(let k=0;k<15;k++)draw(cx+10-(k*13+s.t*21)%20,cy+sin(k*19)*6,2,1.2,.018,.02,0xfffadd)
  for(let m of batches){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
  renderer.render(scene,cam)
 }
