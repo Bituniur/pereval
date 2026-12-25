@@ -1,10 +1,23 @@
-const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.1,145),renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true})
+const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.1,145),renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:false})
 onresize=()=>{renderer.setPixelRatio(min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize()
-scene.fog=new T.Fog(0xffe6be,24,85)
-scene.add(new T.HemisphereLight(0xfffaff,0x9092a3,2))
-let sun=new T.DirectionalLight(0xffedcc,2.1);sun.position.set(-6,9,5);scene.add(sun)
+// Light flat faces once per vertex. Instance transforms rotate around Z only.
+const shaded=new T.ShaderMaterial({
+ vertexShader:`
+ varying vec3 lit;
+ void main(){
+  vec4 eye=modelViewMatrix*instanceMatrix*vec4(position,1.);
+  mat3 m=mat3(instanceMatrix);
+  vec3 n=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
+  float sun=max(0.,dot(n,normalize(vec3(-6.,9.,5.))));
+  vec3 ambient=mix(vec3(.28,.29,.37),vec3(1.,.96,1.),n.y*.5+.5);
+  vec3 rgb=instanceColor*(ambient*.637+sun*vec3(.669,.565,.415));
+  lit=mix(mix(12.92*rgb,1.055*pow(rgb,vec3(.416667))-.055,step(vec3(.0031308),rgb)),vec3(1.,.902,.745),smoothstep(24.,85.,-eye.z));
+  gl_Position=projectionMatrix*eye;
+ }`,
+ fragmentShader:`varying vec3 lit;void main(){gl_FragColor=vec4(lit,1.);}`
+})
 let batches=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16).rotateX(PI/2),new T.ConeGeometry(.65,1,7),new T.DodecahedronGeometry(.55)].map(g=>{
- let m=new T.InstancedMesh(g,new T.MeshLambertMaterial({flatShading:true}),1300);m.frustumCulled=false;scene.add(m);return m})
+ let m=new T.InstancedMesh(g,shaded,1300);m.frustumCulled=false;scene.add(m);return m})
 const temp=new T.Object3D(),ink=new T.Color()
 function draw(x,y,z,w,h,l,c,r=0,b=0){
  let m=batches[b];temp.position.set(x,y,z);temp.scale.set(w,h,l);temp.rotation.z=r;temp.updateMatrix();m.setMatrixAt(m.count,temp.matrix);m.setColorAt(m.count++,ink.set(c))
@@ -22,7 +35,7 @@ function paint(s,L){
  draw(j*5,base-10,-24-r*19,21,h,17,rock,0,2)
  draw(j*5,base-10+h*.35,-24-r*19,6.36,h*.31,5.2,0xfff6ea,0,2)
  if(j%4==0)for(let k=0;k<3;k++)draw(j*5+k*2,cy+8+r*10+k%2,-17,5,1.3,2,0xfff6e2,0,3)
- if(abs(j*5-cx)>32)continue
+ if(abs(j*5-cx)>z*cam.aspect*.65+7)continue
  let x=j*5,y=hill(s,x),H=(i==3?6:3)*(.5+r)
  if(i==4||i==7||i==2)draw(x,y,-4,H,H,2,rock,0,3)
  else{
@@ -32,8 +45,10 @@ function paint(s,L){
  let Y=road(s,x)+1.4
  draw(x,Y,0,.68,.68,.16,0xffab0b,0,1);draw(x,Y,.1,.49,.49,.07,0xffe462,0,1);draw(x,Y,.15,.09,.26,.04,0xc4780a)}
  }
+ // Include a margin for tall props, perspective and the angled camera.
+ let extent=Math.ceil(z*cam.aspect*.65+5)
  let seen=new Set()
- for(let j=floor(cx*4)-100;j<cx*4+120;j++){
+ for(let j=floor(cx*4)-extent*4;j<cx*4+extent*4;j++){
  let x=j/4,y=road(s,x),Y=road(s,x+.25),{d,n,i:key,t}=zone(s,x),active=d>2&&d<23,bridge=active&&[4,7,21,22,25,26,31,33,34,42].includes(n)
  if(!seen.has(key)){seen.add(key);for(let o of objects(s,x)){
  draw(o.x,o.y,0,o.w,o.h,2,o.type=='box'?0xbe742d:o.type=='rock'?0x616977:o.type=='log'?0x945330:0xe24534,t*(o.type=='log'||n==28?2:0),o.type=='rock'?3:['ball','log'].includes(o.type)?1:0)
@@ -72,6 +87,8 @@ function paint(s,L){
  if(L[1])part(-1.47,.5+L[1]*.06,0,.49,.14,1.88,dark,.24)
  if(eventAt(s)==2)for(let k=0;k<62;k++)draw(cx+sin(k*467)*10,cy+10-(k*13+s.t*18)%20,2,.019,.42,.02,0xc0eaff,-.23)
  if(abs(s.v)>11||eventAt(s)==1||zone(s,s.x).n==45)for(let k=0;k<15;k++)draw(cx+10-(k*13+s.t*21)%20,cy+sin(k*19)*6,2,1.2,.018,.02,0xfffadd)
- for(let m of batches){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+ for(let m of batches){if(!m.count)continue
+ m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true
+ m.instanceColor.addUpdateRange(0,m.count*3);m.instanceColor.needsUpdate=true}
  renderer.render(scene,cam)
 }

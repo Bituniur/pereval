@@ -4,6 +4,8 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/tmp/chromium',args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
  p=b.new_page(viewport=dict(width=390,height=844),is_mobile=True,has_touch=True,offline=True)
  p.set_default_timeout(5000)
+ errors=[]
+ p.on("console",lambda m:errors.append(m.text) if m.type=="error" else None)
  p.on('pageerror',lambda e: print(e))
  p.goto(Path('Pereval.html').resolve().as_uri())
  p.wait_for_timeout(450)
@@ -42,3 +44,4 @@ with sync_playwright() as pw:
   assert p.evaluate('[s.id,s.b]')==[j+1,j%8]
   p.evaluate('s.x=24;s.cx=24;s.y=road(s,24)+1;paint(s,data.L);screenMode("lab")')
  print('offline 50/50')
+ assert not errors,errors
