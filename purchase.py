@@ -6,6 +6,7 @@ with sync_playwright() as pw:
  p.set_default_timeout(5000)
  p.on('pageerror',lambda e: print(e))
  p.goto(Path('Pereval.html').resolve().as_uri())
+ p.get_by_text('В гараж').tap()
  p.wait_for_timeout(450)
  p.evaluate('()=>{crypto.getRandomValues=a=>{a[0]=1;return a}}')
  p.locator('.go').tap()

@@ -41,3 +41,16 @@ console.log('acceleration',accel.a,accel.wheels)
 ok(accel.wheels[0]<accel.wheels[1]&&accel.a>.01)
 for(let j=0;j<120;j++)drive(accel,-1,stock,flat)
 ok(accel.v<0)
+let side=start(5),bonus=0
+Object.assign(side,{y:4,air:.75,v:1})
+makeRig(side,stock).world.createBody(V(1.65,3.25)).createFixture(P.Box(.1,.18))
+for(let j=0;j<4;j++)drive(side,0,stock,flat,{},v=>bonus+=v)
+ok(side.air>.75&&bonus===0)
+for(let sign of [-1,1]){
+ let a=start(3);Object.assign(a,{y:20,w:sign,air:.1})
+ for(let j=0;j<120;j++)drive(a,sign,stock,flat)
+ ok(abs(a.w)<.06&&abs(a.a)<.3)
+}
+let bridge=start(123,57)
+for(let i=0;i<420;i++)tick(bridge,1,stock,()=>{})
+ok(bridge.planks.length===14&&bridge.x>26&&!bridge.dead)

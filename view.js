@@ -27,7 +27,7 @@ function paint(s,L){
  for(let m of batches)m.count=0
  let f=biome(s,s.x),i=floor(f)%8,mix=A=>new T.Color(A[i]).lerp(new T.Color(A[(i+1)%8]),cl((f-floor(f)-.73)/.27,0,1)),top=mix(grass),rock=top.clone().multiplyScalar(.34),base=hill(s,s.x)
  scene.background=mix(skies)
- let z=(mode=='garage'?10:s.z)*max(1,.51/cam.aspect),cx=mode=='garage'?s.x:s.cx,cy=mode=='garage'?s.y-1.66:s.cy
+ let z=((mode=='garage'||mode=='stand')?10:s.z)*max(1,.51/cam.aspect),cx=(mode=='garage'||mode=='stand')?s.x:s.cx,cy=(mode=='garage'||mode=='stand')?s.y-1.66:s.cy
  cam.position.set(cx-2.4,cy+z*.213,z);cam.lookAt(cx,cy,0)
  draw(cx+12,cy+16,-42,7,7,.2,0xfff7cd,0,1)
  for(let j=floor(cx/5)-16;j<cx/5+17;j++){
@@ -41,20 +41,26 @@ function paint(s,L){
  else{
  draw(x,y,-4,.32,H, .32,0x603e35)
  for(let k=0;k<3;k++)draw(x,y+H*(.4+k*.26),-4,H*(.62-k*.1),H*.8,H*.6,i==6?0xe5faff:k==1?0x286655:0x398461,0,2)}
- if(j>0&&!s.flags['coin'+j]){
+ if(s.id<51&&j>0&&!s.flags['coin'+j]){
  let Y=road(s,x)+1.4
  draw(x,Y,0,.68,.68,.16,0xffab0b,0,1);draw(x,Y,.1,.49,.49,.07,0xffe462,0,1);draw(x,Y,.15,.09,.26,.04,0xc4780a)}
  }
  // Include a margin for tall props, perspective and the angled camera.
  let extent=Math.ceil(z*cam.aspect*.65+5)
+ if(s.planks)for(let link of s.planks){
+  let {x,y}=link.getPosition(),a=link.getAngle()
+  draw(x,y,0,1.01,.24,4,0xb57740,a)
+  draw(x,y,2.04,.13,.13,.06,0xffd77e,a,1)
+ }
  let seen=new Set()
  for(let j=floor(cx*4)-extent*4;j<cx*4+extent*4;j++){
  let x=j/4,y=road(s,x),Y=road(s,x+.25),{d,n,i:key,t}=zone(s,x),active=d>2&&d<23,bridge=active&&[4,7,21,22,25,26,31,33,34,42].includes(n)
  if(!seen.has(key)){seen.add(key);for(let o of objects(s,x)){
- draw(o.x,o.y,0,o.w,o.h,2,o.type=='box'?0xbe742d:o.type=='rock'?0x616977:o.type=='log'?0x945330:0xe24534,t*(o.type=='log'||n==28?2:0),o.type=='rock'?3:['ball','log'].includes(o.type)?1:0)
+ draw(o.x,o.y,0,o.w,o.h,2,o.type=='box'?0xbe742d:o.type=='rock'?0x616977:o.type=='log'?0x945330:0xe24534,o.angle??(n==28?t*2:0),o.type=='rock'?3:['ball','log'].includes(o.type)?1:0)
  if(n==28||n==24){let dx=x-d+12-o.x,dy=hill(s,x-d+12)+(n==28?3.7:7)-o.y;draw(o.x+dx/2,o.y+dy/2,-.4,.16,Math.hypot(dx,dy),.18,0x263345,-Math.atan2(dx,dy))}
  if(n==27)draw(o.x,o.y+5,-.4,.15,10,.15,0x354455)
  }}
+ if(s.planks&&key===zone(s,s.x).i&&d>=5&&d<19)continue
  if(y<base-22)continue
  let c=active?({15:0xf7bd56,16:d%6<4?0x92eaff:top,30:0x314652,36:0x705238,37:0xffffff,38:0x75dbff,39:0x26263b,40:0x3086cd,42:0xa6efff,44:0xeab454,48:0x805241,50:0x2082bd})[n]:null
  if(!bridge)draw(x+.125,y-10,0,.254,19.86,3.8,rock)
@@ -75,9 +81,9 @@ function paint(s,L){
  for(let j of [-1,1]){
  part(-.24+j*.405,.68,.76,.71,.56,.05,0x214760)
  part(j*1.52,.15,.84,.27,.2,.08,j==1?0xfff7bf:0x9f1737)
- let h=mode=='garage'?.56:s.wheels[(j+1)/2]
+ let h=(mode=='garage'||mode=='stand')?.62:s.wheels[(j+1)/2]
  part(j*1.03,-h/2,.84,.14,h,.11,L[4]?0xffda49:0xadbacc)
- for(let k of [-1,1])part(j*1.03,-h,k*.8,.89,.89,.46+L[3]*.04,dark,+(s.roll?.[(j+1)/2]||0),1)
+ for(let k of [-1,1])part(j*1.03,-h,k*.8,1.04,1.04,.46+L[3]*.04,dark,+(s.roll?.[(j+1)/2]||0),1)
  part(j*1.03,-h,1.15,.55,.55,.1,L[2]?0x58ecc4:0xd9e1eb,0,1)
  for(let k=0;k<3;k++)part(j*1.03,-h,1.22,.44,.085,.03,dark,k*PI/3+(s.roll?.[(j+1)/2]||0))
  }

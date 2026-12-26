@@ -8,6 +8,7 @@ with sync_playwright() as pw:
  p.on("console",lambda m:errors.append(m.text) if m.type=="error" else None)
  p.on('pageerror',lambda e: print(e))
  p.goto(Path('Pereval.html').resolve().as_uri())
+ p.get_by_text('В гараж').tap()
  p.wait_for_timeout(450)
  p.screenshot(path='/tmp/g.png')
  p.locator('.go').tap()
@@ -24,6 +25,7 @@ with sync_playwright() as pw:
  p.wait_for_function('s.air>.22')
  assert p.evaluate('data.cash')==cash
  p.wait_for_function('s.air===0')
+ p.wait_for_function('!s.pending')
  assert p.evaluate('data.cash')>cash
  seed=p.evaluate('s.seed')
  p.locator('#menu').tap()
@@ -35,6 +37,7 @@ with sync_playwright() as pw:
  p.evaluate('data.cash=30;screenMode("garage")')
  p.get_by_text('Тяга').tap()
  p.reload()
+ p.get_by_text('В гараж').tap()
  assert p.evaluate('[data.cash,data.L[0]]')==[6,1]
  p.get_by_text('Полигон').tap()
  for j in range(50):

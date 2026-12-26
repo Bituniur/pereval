@@ -1,10 +1,14 @@
 const names='Пропасть с трамплином|Двойная пропасть|Высокий трамплин|Разорванный мост|Наклонное приземление|Прыжок в тоннель|Движущаяся платформа|Каскад трамплинов|Обрыв|Перевёрнутый трамплин|Затяжной подъём|Подъём из впадины|Стенка|Уступы|Песчаная гора|Ледяной подъём|Лестница|Котловина|Тяжёлый ящик|Камнепад|Мост-качели|Подвесной мост|Вращающееся колесо|Маятник|Падающие платформы|Подъёмный мост|Пресс|Молоты|Поршни|Конвейер|Грузовой лифт|Брёвна|Раздвижные платформы|Пружинный мост|Шестерёнка|Болото|Глубокий снег|Гололёд|Масло|Река|Валуны|Тонкий лёд|Оползень|Зыбучий песок|Встречный ветер|Гейзеры|Лавина|Грязевой спуск|Разрушающаяся скала|Затопленный тоннель'.split('|')
 function zone(s,x){
+ if(s.id>=51)return {i:0,d:x-6,n:s.id,t:s.t}
  let i=floor((x+10)/70),r=rand(s,i),d=x-70*i-(s.id?12:26+r*13),n=s.id||(i===0?[36,37,8,1,22][floor(rand(s,234)*5)]:1+floor(rand(s,i+631)*50))
  return {i,d,n,t:s.t+r*8}
 }
 function road(s,x){
  let base=hill(s,x),{i,d,n,t}=zone(s,x)
+ if(n===52)return x>4&&x<34?.12*sin((x-4)*PI*1.6)+.065*sin((x-4)*PI*3):0
+ if(n===53)return x>6&&x<15?2.45*((x-6)/9)**2:0
+ if(n===56)return max(0,min(x-6,23))**1.65*.054
  if(d<=0||d>=26)return base
  let edge=min(1,d/3,(26-d)/5),h=0,b=d>5&&d<19,R=(a,b)=>cl((d-a)/(b-a),0,1),gap=-32,phase=sin(t*2),part=floor(d/3),fall=cl(s.t-(s.flags[i+'_'+part]??s.t)-.78,0,3)
  switch(n){
@@ -25,7 +29,7 @@ function road(s,x){
  case 18:h=-2.9*(R(4,8)-R(13,18));break
  case 20:h=3*R(0,19);break
  case 21:h=b?(d-12)*cl((12-zone(s,s.x).d)*.048,-.22,.22):0;break
- case 22:h=b?-sin((d-5)*PI/14)*(1.4+.24*sin(t*5)):0;break
+ case 57:case 22:h=b?-sin((d-5)*PI/14)*(1.4+.24*sin(t*5)):0;break
  case 23:case 35:h=2.5*max(0,1-((d-12)/6)**2)**1.6+(n==35&&abs(d-12)<4?.16*cos(d*5-t*6):0);break
  case 25:case 42:case 49:h=b?-fall*fall*(n==25?6:n==42?13:9):0;if(n==49)h+=1.1*edge;break
  case 26:h=b?(d-5)*.24*(1+phase):0;break
@@ -43,11 +47,19 @@ function road(s,x){
 function objects(s,x){
  let {n,d,t,i}=zone(s,x),a=[],o=x-d
  function put(k,y,w,h,type='danger'){a.push({x:o+k,y:(n==20?road:hill)(s,o+k)+y,w,h,type})}
+ if(n===54)put(6,1.8,.65,3.6)
+ if(n===55)put(2,.52,.52,1.04)
  switch(n){
  case 6:case 50: for(let k=n==6?14:4;k<24;k++)put(k,n==6?4:2.9,1.05,.75);break
  case 19:put(9+(s.flags['box'+i]||0),.8,1.6,1.6,'box');break
- case 20:case 47:case 32:
- for(let j=0;j<(n==47?5:3);j++)put(n==20?7+j*5:21-(t*(n==47?5:2)+j*6)%18,n==20?10-(t*5+j*3)%14:n==47?1.4+sin(t*2)*2.5+j*.35:.42,.9,.9,n==32?'log':'rock');break
+ case 32:
+ for(let j=0;j<3;j++){
+  const body=rigs.get(s)?.props.get(i+':'+j),k=o+7+j*5
+  a.push({x:body?.getPosition().x??k,y:body?.getPosition().y??hill(s,k)+.44,w:.8,h:.8,type:'log',angle:body?.getAngle()??0})
+ }
+ break
+ case 20:case 47:
+ for(let j=0;j<(n==47?5:3);j++)put(n==20?7+j*5:21-(t*(n==47?5:2)+j*6)%18,n==20?10-(t*5+j*3)%14:n==47?1.4+sin(t*2)*2.5+j*.35:.42,.9,.9,'rock');break
  case 24:put(12+5*sin(t*2),1+3*sin(t*2)**2,2,2,'ball');break
  case 27:put(12,4+2.7*sin(t*2),4,3);break
  case 28:for(let j of [-1,1])put(12+j*3*cos(t*2),3.7+j*3*sin(t*2),1.6,1.6);break
@@ -75,6 +87,7 @@ function tick(s,p,L,award){
  if(eventAt(s)==1)e.force=(e.force||0)+3
  if(eventAt(s)==2)e.grip=.58
  drive(s,p,L,road,e,award)
+ if(n>=51)return
  if(d>24&&!f['pass'+i]){f['pass'+i]=1;award(8,'Участок')}
  let j=Math.round(s.x/5)
  if(j>0&&!f['coin'+j]&&abs(j*5-s.x)<1&&abs(s.y-road(s,j*5)-1.4)<1.55){f['coin'+j]=1;award(eventAt(s)==3?4:rand(s,j+92)<.12?5:1,'Монета')}
