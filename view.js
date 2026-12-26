@@ -77,9 +77,9 @@ function paint(s,L){
  part(j*1.52,.15,.84,.27,.2,.08,j==1?0xfff7bf:0x9f1737)
  let h=mode=='garage'?.56:s.wheels[(j+1)/2]
  part(j*1.03,-h/2,.84,.14,h,.11,L[4]?0xffda49:0xadbacc)
- for(let k of [-1,1])part(j*1.03,-h,k*.8,.89,.89,.46+L[3]*.04,dark,-s.x/.43,1)
+ for(let k of [-1,1])part(j*1.03,-h,k*.8,.89,.89,.46+L[3]*.04,dark,+(s.roll?.[(j+1)/2]||0),1)
  part(j*1.03,-h,1.15,.55,.55,.1,L[2]?0x58ecc4:0xd9e1eb,0,1)
- for(let k=0;k<3;k++)part(j*1.03,-h,1.22,.44,.085,.03,dark,k*PI/3-s.x/.43)
+ for(let k=0;k<3;k++)part(j*1.03,-h,1.22,.44,.085,.03,dark,k*PI/3+(s.roll?.[(j+1)/2]||0))
  }
  part(-.24,1.08,0,1.94,.13,1.63,dark)
  part(1.63,.18,0,.08,.23,1.41,0xfff3bd)

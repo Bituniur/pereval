@@ -18,7 +18,7 @@ function road(s,x){
  case 10:h=d<9?1.5*(1-R(3,9)**2):d<11?gap:-1;break
  case 11:h=10*R(0,20);break
  case 12:h=-3*sin(d*.24);break
- case 13:h=(.71*(1-cos(PI*R(7,10)))+.27*(1-cos(PI*R(8.43,8.57))))*(1-R(13,23));break
+ case 13:h=(.89*(1-cos(PI*R(4,11)))+.12*(1-cos(PI*R(8.4,8.6))))*(1-R(13,23));break
  case 14:h=1.55*(R(2,5)+R(7,10)+R(12,15)+R(17,20));break
  case 15:case 16:h=(n==15?5:7)*R(1,18);break
  case 17:h=.27*(floor(d/1.35)+cl((d%1.35-1)*3,0,1));break
@@ -26,14 +26,14 @@ function road(s,x){
  case 20:h=3*R(0,19);break
  case 21:h=b?(d-12)*cl((12-zone(s,s.x).d)*.048,-.22,.22):0;break
  case 22:h=b?-sin((d-5)*PI/14)*(1.4+.24*sin(t*5)):0;break
- case 23:case 35:h=Math.sqrt(max(0,16-(d-12)**2))*.67+(n==35&&abs(d-12)<4?.16*cos(d*5-t*6):0);break
+ case 23:case 35:h=2.5*max(0,1-((d-12)/6)**2)**1.6+(n==35&&abs(d-12)<4?.16*cos(d*5-t*6):0);break
  case 25:case 42:case 49:h=b?-fall*fall*(n==25?6:n==42?13:9):0;if(n==49)h+=1.1*edge;break
  case 26:h=b?(d-5)*.24*(1+phase):0;break
  case 29:h=b?max(0,sin(t*3+part))*1.65:0;break
  case 31:h=d<7?0:d<15?2+2*sin(t):4;break
  case 33:h=abs(d-12)<2.6*(1+phase)?gap:0;break
  case 34:h=b?sin((d-5)*PI/14)*sin(t*5):0;break
- case 41:h=1.1*max(0,sin(d*1.46));break
+ case 41:h=.45*(1-cos(d*1.69));break
  case 43:h=sin(d*.8+t*2)+d*.14;break
  case 44:h=-min(3,s.flags['sand'+i]||0);break
  case 48:h=2.2-d*.195
@@ -71,11 +71,7 @@ function tick(s,p,L,award){
  if(n==46&&sin(t*4+d*.8)>.4)e.lift=71
  }
  if(n==45)e.force=-5.4
- for(let a of objects(s,s.x))if(abs(a.x-s.x)<1.32+a.w/2&&abs(a.y-s.y)<.58+a.h/2){
- if(a.type=='box'){f['box'+i]=max(f['box'+i]||0,d-6.86);e.drag=.95}
- else if(a.type=='log'){s.u=max(s.u,3);e.drag=.6}
- else e.hit=true
- }}
+ }
  if(eventAt(s)==1)e.force=(e.force||0)+3
  if(eventAt(s)==2)e.grip=.58
  drive(s,p,L,road,e,award)
