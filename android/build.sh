@@ -20,10 +20,10 @@ if [ ! -e "$keys/test.p12" ]; then
  openssl rand -hex 32 > "$keys/pass"
  keytool -genkeypair -alias test -storetype PKCS12 -keystore "$keys/test.p12" -storepass:file "$keys/pass" -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Pereval Test"
 fi
-apk="$out/Pereval-v3-test.apk"
+apk="$out/Pereval-Seasons-v4.apk"
 "$BT/apksigner" sign --ks "$keys/test.p12" --ks-pass "file:$keys/pass" --out "$apk" "$out/aligned.apk"
 "$BT/apksigner" verify --verbose --print-certs "$apk"
 "$BT/zipalign" -c 4 "$apk"
 unzip -p "$apk" assets/Pereval.html | cmp - Pereval.html
 "$BT/aapt" dump badging "$apk" | grep -E 'package:|launchable-activity:|sdkVersion|targetSdk'
-cp "$apk" ../Pereval-v3-test.apk
+cp "$apk" ../Pereval-Seasons-v4.apk

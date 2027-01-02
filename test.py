@@ -6,9 +6,8 @@ with sync_playwright() as pw:
  p.set_default_timeout(5000)
  errors=[]
  p.on("console",lambda m:errors.append(m.text) if m.type=="error" else None)
- p.on('pageerror',lambda e: print(e))
+ p.on('pageerror',lambda e: errors.append(e.stack))
  p.goto(Path('Pereval.html').resolve().as_uri())
- p.get_by_text('В гараж').tap()
  p.wait_for_timeout(450)
  p.screenshot(path='/tmp/g.png')
  p.locator('.go').tap()
@@ -37,14 +36,13 @@ with sync_playwright() as pw:
  p.evaluate('data.cash=30;screenMode("garage")')
  p.get_by_text('Тяга').tap()
  p.reload()
- p.get_by_text('В гараж').tap()
  assert p.evaluate('[data.cash,data.L[0]]')==[6,1]
  p.get_by_text('Полигон').tap()
- for j in range(50):
+ for j in range(53):
   p.select_option('#region',index=j%8)
   p.select_option('#trial',index=j)
   p.get_by_text('Испытать').tap()
-  assert p.evaluate('[s.id,s.b]')==[j+1,j%8]
+  assert p.evaluate('[s.id,s.b]')==[j+1 if j<50 else j+13,j%8]
   p.evaluate('s.x=24;s.cx=24;s.y=road(s,24)+1;paint(s,data.L);screenMode("lab")')
- print('offline 50/50')
+ print('offline 53/53')
  assert not errors,errors

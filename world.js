@@ -1,14 +1,33 @@
 const names='Пропасть с трамплином|Двойная пропасть|Высокий трамплин|Разорванный мост|Наклонное приземление|Прыжок в тоннель|Движущаяся платформа|Каскад трамплинов|Обрыв|Перевёрнутый трамплин|Затяжной подъём|Подъём из впадины|Стенка|Уступы|Песчаная гора|Ледяной подъём|Лестница|Котловина|Тяжёлый ящик|Камнепад|Мост-качели|Подвесной мост|Вращающееся колесо|Маятник|Падающие платформы|Подъёмный мост|Пресс|Молоты|Поршни|Конвейер|Грузовой лифт|Брёвна|Раздвижные платформы|Пружинный мост|Шестерёнка|Болото|Глубокий снег|Гололёд|Масло|Река|Валуны|Тонкий лёд|Оползень|Зыбучий песок|Встречный ветер|Гейзеры|Лавина|Грязевой спуск|Разрушающаяся скала|Затопленный тоннель'.split('|')
+names.push('Подвесные ворота','Грузовая пирамида','Вертушки')
+const drillId=n=>n>=51&&n<=62
+const titleOf=n=>names[n>=63?n-13:n-1]
 function zone(s,x){
- if(s.id>=51)return {i:0,d:x-6,n:s.id,t:s.t}
- let i=floor((x+10)/70),r=rand(s,i),d=x-70*i-(s.id?12:26+r*13),n=s.id||(i===0?[36,37,8,1,22][floor(rand(s,234)*5)]:1+floor(rand(s,i+631)*50))
- return {i,d,n,t:s.t+r*8}
+ if(drillId(s.id))return {i:0,d:x-6,n:s.id,t:s.t}
+ if(s.id)return {i:0,d:x-12,n:s.id,t:s.t+rand(s,0)*8}
+ // Jitter both boundaries and approaches, with enough space for a 26 m challenge.
+ let i=floor(x/74),boundary=j=>j*74+22*(rand(s,j+8041)-.5)
+ if(x<boundary(i))i--
+ else if(x>=boundary(i+1))i++
+ const left=boundary(i),right=boundary(i+1),r=rand(s,i+750)
+ let start=i===0?min(right-36,22+9*r):left+10+r*(right-left-46)
+ let pool=i===0?[36,37,8,22,63,64]:i<3?[1,8,12,14,19,22,32,41,63,64,65]:null
+ let n=pool?pool[floor(rand(s,i+363)*pool.length)]:1+floor(rand(s,i+631)*53)
+ if(!pool&&n>50)n+=12
+ if(i>2&&i%5===3)n=63+floor(rand(s,i+910)*3)
+ return {i,d:x-start,n,t:s.t+r*8}
 }
 function road(s,x){
  let base=hill(s,x),{i,d,n,t}=zone(s,x)
  if(n===52)return x>4&&x<34?.12*sin((x-4)*PI*1.6)+.065*sin((x-4)*PI*3):0
  if(n===53)return x>6&&x<15?2.45*((x-6)/9)**2:0
  if(n===56)return max(0,min(x-6,23))**1.65*.054
+ if(n===11&&d>0&&d<35)return base+7*ease(d/19)*ease((35-d)/16)
+ // Long crests descend over a separate runout instead of dropping at the edge.
+ if(!s.id&&[14,15,16,17].includes(n)&&d>=20&&d<35){
+  let h=n===14?6.2:n===15?5:n===16?7:.27*14
+  return base+h*ease((35-d)/15)
+ }
  if(d<=0||d>=26)return base
  let edge=min(1,d/3,(26-d)/5),h=0,b=d>5&&d<19,R=(a,b)=>cl((d-a)/(b-a),0,1),gap=-32,phase=sin(t*2),part=floor(d/3),fall=cl(s.t-(s.flags[i+'_'+part]??s.t)-.78,0,3)
  switch(n){
@@ -20,7 +39,7 @@ function road(s,x){
  case 8:h=d%7*(i===0&&!s.id?.14:.28);break
  case 9:h=d<8?0:-3.6*(1-R(14,22));break
  case 10:h=d<9?1.5*(1-R(3,9)**2):d<11?gap:-1;break
- case 11:h=10*R(0,20);break
+
  case 12:h=-3*sin(d*.24);break
  case 13:h=(.89*(1-cos(PI*R(4,11)))+.12*(1-cos(PI*R(8.4,8.6))))*(1-R(13,23));break
  case 14:h=1.55*(R(2,5)+R(7,10)+R(12,15)+R(17,20));break
@@ -86,9 +105,11 @@ function tick(s,p,L,award){
  }
  if(eventAt(s)==1)e.force=(e.force||0)+3
  if(eventAt(s)==2)e.grip=.58
+ let fSeason=season(s,s.x),winter=1-min(1,abs(fSeason-3))
+ if(low&&!s.id)e.grip=(e.grip??1)*(1-.32*winter)
  drive(s,p,L,road,e,award)
- if(n>=51)return
- if(d>24&&!f['pass'+i]){f['pass'+i]=1;award(8,'Участок')}
+ if(drillId(n))return
+ if(i>=0&&d>24&&!f['pass'+i]){f['pass'+i]=1;award(8,'Участок')}
  let j=Math.round(s.x/5)
  if(j>0&&!f['coin'+j]&&abs(j*5-s.x)<1&&abs(s.y-road(s,j*5)-1.4)<1.55){f['coin'+j]=1;award(eventAt(s)==3?4:rand(s,j+92)<.12?5:1,'Монета')}
 }

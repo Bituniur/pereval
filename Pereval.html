@@ -112,13 +112,34 @@ function start(seed,id=0,b=0){
 }
 function rand(s,i){let n=Math.imul(i+173,1597334677)^s.seed;n=Math.imul(n^n>>>16,2246822507);return ((n^n>>>13)>>>0)/4294967296}
 function biome(s,x){return s.b+max(0,x)/275}
+function ease(x){x=cl(x,0,1);return x*x*(3-2*x)}
+function season(s,x){
+ const u=max(0,x)/105+(s.season??floor(rand(s,7313)*4))
+ return floor(u)%4+ease((u-floor(u)-.65)/.35)
+}
+function hills(s,x){
+ // Independent quintic noise bands keep slopes continuous across lattice boundaries.
+ function noise(span,key){
+  const u=x/span,k=floor(u),t=u-k,a=rand(s,key+k),b=rand(s,key+k+1)
+  return (a+(b-a)*t*t*t*(10+t*(6*t-15)))*2-1
+ }
+ let f=biome(s,x),i=floor(f),A=[4,6,9,5,4,3,8,7,4],q=ease((f-i-.65)/.35)
+ let h=A[i%8]*(1-q)+A[i%8+1]*q
+ return ease(x/18)*(h*noise(49,54013)+2.25*noise(21,32767)+.54*noise(7,56322)
+   +(.04+.065*ease(x/220))*noise(2.2,98213)+.019*noise(.92,71912))
+}
 function hill(s,x){
- if(s.id>=51)return 0
- let k=s.seed%1000,f=biome(s,x),i=floor(f),A=[3,6,11,5,4,2,10,7,3],q=cl((f-i-.73)/.27,0,1)
- return cl((x-4)/28,0,1)*((A[i%8]*(1-q)+A[i%8+1]*q)*sin(x*.043+k)+1.2*sin(x*.124+k)+.27*sin(x*.44+k)+.045*sin(x*1.6+k))
+ if(s.id)return 0
+ let {d,n}=zone(s,x),raw=hills(s,x)
+ // Provide a predictable grade at bridges, moving props and takeoffs.
+ if(d< -7||d>34||[36,37,38,39,45,46].includes(n))return raw
+ let centre=x-d+13
+ let w=ease((d+7)/12)*ease((34-d)/13)
+ return raw+(hills(s,centre)-raw)*w*.77
 }
 const P=typeof planck==='undefined'?require('planck'):planck,V=P.Vec2,rigs=new WeakMap()
 function makeRig(s,L){
+ s.parts=[];s.planks=null
  const world=new P.World(V(0,-17)),car=world.createDynamicBody({position:V(s.x,s.y),angle:s.a,bullet:true,angularDamping:.12})
  const rig={world,car,axles:[],ground:world.createBody(),props:new Map(),hit:0}
  function fixture(body,shape,density,tag,friction=.46){
@@ -129,15 +150,15 @@ function makeRig(s,L){
  fixture(car,P.Box(1.635,.26,V(0,.1),0),.55,'bumper')
  fixture(car,P.Box(.88,.4,V(-.24,.67),0),.26,'cab')
  fixture(car,P.Box(.97,.065,V(-.24,1.08),0),.22,'roof')
- const mass=car.getMass(),center=V(-.035,-.065-.012*L[2])
+ const mass=car.getMass(),center=V(-.035,-.018-.015*L[2])
  car.setMassData({mass,center,I:car.getInertia()+mass*center.lengthSquared()})
  car.setLinearVelocity(V(s.v,s.u));car.setAngularVelocity(s.w)
  for(let j of [-1,1]){
   const pos=car.getWorldPoint(V(j*1.03,-.75)),wheel=world.createDynamicBody(pos)
   fixture(wheel,P.Circle(.52),.395,'tyre',1.45)
   wheel.setLinearVelocity(V(s.v,s.u));wheel.setAngularVelocity(-s.v/.52)
-  const joint=world.createJoint(P.WheelJoint({enableMotor:true,frequencyHz:3.52+.19*L[4],dampingRatio:.56+.039*L[4]+.026*L[2]},car,wheel,pos,car.getWorldVector(V(0,1))))
-  world.createJoint(P.RopeJoint({bodyA:car,bodyB:wheel,localAnchorA:V(j*1.03,0),localAnchorB:V(),maxLength:.89}))
+  const joint=world.createJoint(P.WheelJoint({enableMotor:true,frequencyHz:3.29+.17*L[4],dampingRatio:.46+.042*L[4]+.026*L[2]},car,wheel,pos,car.getWorldVector(V(0,1))))
+  world.createJoint(P.RopeJoint({bodyA:car,bodyB:wheel,localAnchorA:V(j*1.03,0),localAnchorB:V(),maxLength:.97}))
   world.createJoint(P.RopeJoint({bodyA:car,bodyB:wheel,localAnchorA:V(j*1.03,-1.2),localAnchorB:V(),maxLength:.99}))
   rig.axles.push({wheel,joint})
  }
@@ -178,13 +199,35 @@ function deck(r,s,z){
  r.world.createJoint(P.RevoluteJoint({},last,r.ground,point(14)))
  r.deck={links,index:z.i};s.planks=links
 }
+function machines(r,s,z){
+ if(r.machineIndex===z.i)return
+ for(let part of s.parts||[])r.world.destroyBody(part.body)
+ s.parts=[];r.machineIndex=z.i
+ let origin=s.x-z.d
+ function add(k,y,w,h,color,density,hinge){
+  let x=origin+k,base=hill(s,x),body=r.world.createDynamicBody({position:V(x,base+y),angularDamping:.6})
+  body.createFixture(P.Box(w/2,h/2),{density,friction:.62,restitution:.12})
+  if(hinge!==undefined)r.world.createJoint(P.RevoluteJoint({},r.ground,body,V(x,base+hinge)))
+  s.parts.push({body,w,h,color,hinge,base,x})
+ }
+ if(z.n===63)for(let k of [6,11,16])add(k,3.46,.26,3.8,0xf08a38,.31,3.9)
+ if(z.n===64)for(let row=0;row<3;row++)for(let j=0;j<4-row;j++)add(10+j*.78+row*.39,.43+row*.76,.74,.72,row%2?0x428394:0xe79543,.19)
+ if(z.n===65)for(let k of [7,15]){
+  add(k,3.46,3.7,.26,0xcc5b35,.24,3.46)
+  add(k,3.46,.26,3.7,0xf4bc42,.24,3.46)
+  let a=s.parts.at(-2).body,b=s.parts.at(-1).body
+  r.world.createJoint(P.WeldJoint({},a,b,a.getPosition()))
+  a.setAngularVelocity(1.3)
+ }
+}
 function track(r,s,ground){
  let k=floor(s.x/3),z=zone(s,s.x),mutable=[7,21,25,26,29,31,33,34,35,42,43,44,49].includes(z.n)&&z.d>-8&&z.d<34
- if(ground===road)deck(r,s,z)
+ if(ground===road){deck(r,s,z);machines(r,s,z)}
  if(k!==r.k||mutable||r.mutable){
   r.mutable=mutable;r.k=k
   let pts=[]
-  for(let j=-24;j<=36;j++){
+  const end=z.n===64?max(36,Math.ceil((s.x-z.d+17-k*3)*4)):36
+  for(let j=-24;j<=end;j++){
    let x=k*3+j*.25
    let d=x-s.x+z.d
    pts.push(V(x,r.deck&&d>5&&d<19?-32:ground(s,x)))
@@ -223,11 +266,17 @@ function drive(s,p,L,ground=hill,e={},award=()=>{}){
  if(p*s.v<-.3)r.stop=.105
  else r.stop=max(0,(r.stop||0)-dt)
  const braking=p&&r.stop>0,limit=p<0?7:15+speed*3
- r.throttle=braking||!p?0:min(1,r.throttle+dt*(4.8+.45*handling))
+ r.throttle=braking||!p?0:min(1,r.throttle+dt*(6+.4*handling))
+ const rpm=cl(abs(s.v)/limit,0,1)
+ // Launch torque fades as wheel speed rises. A slipping tyre unloads independently.
+ const torque=(8.8+power*1.65)*ease(r.throttle)*(1-.68*rpm**1.45)
+ const share=cl(.5+.13*p*(1-rpm)+.08*sin(s.a),.32,.68)
  s.braking=!!braking
- for(let {wheel,joint} of axles){
+ for(let [index,{wheel,joint}] of axles.entries()){
+  const slip=max(0,abs(.52*wheel.getAngularVelocity()+s.v)-2)
+  const axleTorque=2*torque*(index?1-share:share)/(1+.035*slip)
   joint.setMotorSpeed(braking?0:-p*limit/.52)
-  joint.setMaxMotorTorque(s.air>.025?0:braking?12+handling*.6:p?(7.2+power*1.52)*r.throttle:.38)
+  joint.setMaxMotorTorque(s.air>.025?0:braking?12+handling*.6:p?axleTorque:.38)
   // Progressive bump stop. Equal and opposite forces act along the strut.
   const pt=wheel.getPosition(),compression=max(0,.52+car.getLocalPoint(pt).y)
   if(compression>0){
@@ -267,16 +316,35 @@ function drive(s,p,L,ground=hill,e={},award=()=>{}){
  s.cx+=(s.x+1.35+s.v*.262-s.cx)*dt*9;s.cy+=(s.y+cl((hill(s,s.x+7)-s.y)*.38,-2,2)-s.cy)*dt*4;s.z+=(17+abs(s.v)*.72-s.z)*dt*2
 }
 const names='Пропасть с трамплином|Двойная пропасть|Высокий трамплин|Разорванный мост|Наклонное приземление|Прыжок в тоннель|Движущаяся платформа|Каскад трамплинов|Обрыв|Перевёрнутый трамплин|Затяжной подъём|Подъём из впадины|Стенка|Уступы|Песчаная гора|Ледяной подъём|Лестница|Котловина|Тяжёлый ящик|Камнепад|Мост-качели|Подвесной мост|Вращающееся колесо|Маятник|Падающие платформы|Подъёмный мост|Пресс|Молоты|Поршни|Конвейер|Грузовой лифт|Брёвна|Раздвижные платформы|Пружинный мост|Шестерёнка|Болото|Глубокий снег|Гололёд|Масло|Река|Валуны|Тонкий лёд|Оползень|Зыбучий песок|Встречный ветер|Гейзеры|Лавина|Грязевой спуск|Разрушающаяся скала|Затопленный тоннель'.split('|')
+names.push('Подвесные ворота','Грузовая пирамида','Вертушки')
+const drillId=n=>n>=51&&n<=62
+const titleOf=n=>names[n>=63?n-13:n-1]
 function zone(s,x){
- if(s.id>=51)return {i:0,d:x-6,n:s.id,t:s.t}
- let i=floor((x+10)/70),r=rand(s,i),d=x-70*i-(s.id?12:26+r*13),n=s.id||(i===0?[36,37,8,1,22][floor(rand(s,234)*5)]:1+floor(rand(s,i+631)*50))
- return {i,d,n,t:s.t+r*8}
+ if(drillId(s.id))return {i:0,d:x-6,n:s.id,t:s.t}
+ if(s.id)return {i:0,d:x-12,n:s.id,t:s.t+rand(s,0)*8}
+ // Jitter both boundaries and approaches, with enough space for a 26 m challenge.
+ let i=floor(x/74),boundary=j=>j*74+22*(rand(s,j+8041)-.5)
+ if(x<boundary(i))i--
+ else if(x>=boundary(i+1))i++
+ const left=boundary(i),right=boundary(i+1),r=rand(s,i+750)
+ let start=i===0?min(right-36,22+9*r):left+10+r*(right-left-46)
+ let pool=i===0?[36,37,8,22,63,64]:i<3?[1,8,12,14,19,22,32,41,63,64,65]:null
+ let n=pool?pool[floor(rand(s,i+363)*pool.length)]:1+floor(rand(s,i+631)*53)
+ if(!pool&&n>50)n+=12
+ if(i>2&&i%5===3)n=63+floor(rand(s,i+910)*3)
+ return {i,d:x-start,n,t:s.t+r*8}
 }
 function road(s,x){
  let base=hill(s,x),{i,d,n,t}=zone(s,x)
  if(n===52)return x>4&&x<34?.12*sin((x-4)*PI*1.6)+.065*sin((x-4)*PI*3):0
  if(n===53)return x>6&&x<15?2.45*((x-6)/9)**2:0
  if(n===56)return max(0,min(x-6,23))**1.65*.054
+ if(n===11&&d>0&&d<35)return base+7*ease(d/19)*ease((35-d)/16)
+ // Long crests descend over a separate runout instead of dropping at the edge.
+ if(!s.id&&[14,15,16,17].includes(n)&&d>=20&&d<35){
+  let h=n===14?6.2:n===15?5:n===16?7:.27*14
+  return base+h*ease((35-d)/15)
+ }
  if(d<=0||d>=26)return base
  let edge=min(1,d/3,(26-d)/5),h=0,b=d>5&&d<19,R=(a,b)=>cl((d-a)/(b-a),0,1),gap=-32,phase=sin(t*2),part=floor(d/3),fall=cl(s.t-(s.flags[i+'_'+part]??s.t)-.78,0,3)
  switch(n){
@@ -288,7 +356,7 @@ function road(s,x){
  case 8:h=d%7*(i===0&&!s.id?.14:.28);break
  case 9:h=d<8?0:-3.6*(1-R(14,22));break
  case 10:h=d<9?1.5*(1-R(3,9)**2):d<11?gap:-1;break
- case 11:h=10*R(0,20);break
+
  case 12:h=-3*sin(d*.24);break
  case 13:h=(.89*(1-cos(PI*R(4,11)))+.12*(1-cos(PI*R(8.4,8.6))))*(1-R(13,23));break
  case 14:h=1.55*(R(2,5)+R(7,10)+R(12,15)+R(17,20));break
@@ -354,9 +422,11 @@ function tick(s,p,L,award){
  }
  if(eventAt(s)==1)e.force=(e.force||0)+3
  if(eventAt(s)==2)e.grip=.58
+ let fSeason=season(s,s.x),winter=1-min(1,abs(fSeason-3))
+ if(low&&!s.id)e.grip=(e.grip??1)*(1-.32*winter)
  drive(s,p,L,road,e,award)
- if(n>=51)return
- if(d>24&&!f['pass'+i]){f['pass'+i]=1;award(8,'Участок')}
+ if(drillId(n))return
+ if(i>=0&&d>24&&!f['pass'+i]){f['pass'+i]=1;award(8,'Участок')}
  let j=Math.round(s.x/5)
  if(j>0&&!f['coin'+j]&&abs(j*5-s.x)<1&&abs(s.y-road(s,j*5)-1.4)<1.55){f['coin'+j]=1;award(eventAt(s)==3?4:rand(s,j+92)<.12?5:1,'Монета')}
 }
@@ -393,8 +463,13 @@ const regions=['Равнины','Предгорья','Горы','Лес','Пус
 function paint(s,L){
  for(let m of batches)m.count=0
  let f=biome(s,s.x),i=floor(f)%8,mix=A=>new T.Color(A[i]).lerp(new T.Color(A[(i+1)%8]),cl((f-floor(f)-.73)/.27,0,1)),top=mix(grass),rock=top.clone().multiplyScalar(.34),base=hill(s,s.x)
- scene.background=mix(skies)
- let z=((mode=='garage'||mode=='stand')?10:s.z)*max(1,.51/cam.aspect),cx=(mode=='garage'||mode=='stand')?s.x:s.cx,cy=(mode=='garage'||mode=='stand')?s.y-1.66:s.cy
+ const year=season(s,s.x),phase=floor(year)%4
+ const tint=list=>new T.Color(list[phase]).lerp(new T.Color(list[(phase+1)%4]),year-floor(year))
+ const foliage=tint([0x92cf62,0x218366,0xf29131,0xc3e6ee])
+ top.lerp(tint([0xa3da71,0x84b547,0xdd8a39,0xf3fbff]),.34+.55*(1-min(1,abs(year-3))))
+ rock.lerp(tint([0x79594b,0x76513b,0x965840,0x506075]),.72)
+ scene.background=mix(skies).lerp(tint([0x95ddeb,0x55bdee,0xffac73,0xbfd3eb]),.62)
+ let z=((mode=='garage'||mode=='stand')?10:s.z)*max(1,.51/cam.aspect),cx=(mode=='garage'||mode=='stand')?s.x:s.cx,cy=(mode=='garage'||mode=='stand')?s.y-2.27:s.cy
  cam.position.set(cx-2.4,cy+z*.213,z);cam.lookAt(cx,cy,0)
  draw(cx+12,cy+16,-42,7,7,.2,0xfff7cd,0,1)
  for(let j=floor(cx/5)-16;j<cx/5+17;j++){
@@ -407,13 +482,28 @@ function paint(s,L){
  if(i==4||i==7||i==2)draw(x,y,-4,H,H,2,rock,0,3)
  else{
  draw(x,y,-4,.32,H, .32,0x603e35)
- for(let k=0;k<3;k++)draw(x,y+H*(.4+k*.26),-4,H*(.62-k*.1),H*.8,H*.6,i==6?0xe5faff:k==1?0x286655:0x398461,0,2)}
- if(s.id<51&&j>0&&!s.flags['coin'+j]){
+ for(let k=0;k<3;k++)draw(x,y+H*(.4+k*.26),-4,H*(.62-k*.1),H*.8,H*.6,i==6?0xe5faff:foliage.clone().multiplyScalar(.65+.2*k),0,2)}
+ if(!drillId(s.id)&&j>0&&!s.flags['coin'+j]){
  let Y=road(s,x)+1.4
  draw(x,Y,0,.68,.68,.16,0xffab0b,0,1);draw(x,Y,.1,.49,.49,.07,0xffe462,0,1);draw(x,Y,.15,.09,.26,.04,0xc4780a)}
  }
  // Include a margin for tall props, perspective and the angled camera.
  let extent=Math.ceil(z*cam.aspect*.65+5)
+ // Draw physical bodies from the solver, including their pivots.
+ for(const {body,w,h,color,hinge,base,x} of s.parts||[]){
+  let pos=body.getPosition(),a=body.getAngle()
+  draw(pos.x,pos.y,0,w,h,1.8,color,a)
+  draw(pos.x,pos.y,.93,w*.84,h*.18,.06,0xffe6ac,a)
+  if(hinge!==undefined){
+   draw(x,base+hinge/2,-1.7,.21,hinge,.24,0x39556a)
+   draw(x,base+hinge,0,.4,.4,2.1,0x233d50,0,1)
+  }else draw(pos.x,pos.y,.96,w*.17,h*.98,.07,0x89503c,a)
+ }
+ if(!s.id)for(let k=0;k<42;k++){
+  const drift=[.5,0,1,1.4][phase],y=cy+12-((k*17.27+s.t*drift)%24)
+  let x=cx+sin(k*43)*10+sin(s.t*.9+k)*.6
+  if(phase!==1)draw(x,y,k%4===0?2:-2,phase===2?.14:.067,.07,.07,[0xffd7e3,0xfffcee,0xd46621,0xffffff][phase],k+s.t*1.6,3)
+ }
  if(s.planks)for(let link of s.planks){
   let {x,y}=link.getPosition(),a=link.getAngle()
   draw(x,y,0,1.01,.24,4,0xb57740,a)
@@ -432,6 +522,13 @@ function paint(s,L){
  let c=active?({15:0xf7bd56,16:d%6<4?0x92eaff:top,30:0x314652,36:0x705238,37:0xffffff,38:0x75dbff,39:0x26263b,40:0x3086cd,42:0xa6efff,44:0xeab454,48:0x805241,50:0x2082bd})[n]:null
  if(!bridge)draw(x+.125,y-10,0,.254,19.86,3.8,rock)
  draw(x+.125,(y+Y)/2-.13,0,.03+Math.hypot(.25,Y-y),.32,4,c??(bridge?0xc88045:top),atan((Y-y)*4))
+ if(!bridge&&abs(Y-y)<.55){
+   let band=.53+.13*sin(x*.62)+.07*sin(x*1.72)
+   draw(x+.125,(y+Y)/2-band,1.93,.267,.13,.06,rock.clone().multiplyScalar(1.38),atan((Y-y)*4))
+   if(j%3===0)draw(x,y-.9-rand(s,j+419)*2.8,1.95,.13+.27*rand(s,j),.17,.12,rock.clone().multiplyScalar(.68),j,3)
+   if(j%7===0&&(!active||n>50))for(let blade=0;blade<3;blade++)
+    draw(x+blade*.07,y+.1,-1.69,.06,.22+rand(s,j)*.22,.06,foliage,(blade-1)*.43)
+ }
  if(j%5==0)draw(x,y-.15,2.02,.52,.11,.08,bridge?0xffdc69:0xffe8bc)
  if(active&&[40,50,36,37].includes(n))draw(x,y+.21,-.54,.27,.54,3,c)
  if(active&&n==30&&j%4==0)draw(x-(t*3)%1,y+.05,1,.34,.06,2,0xffdb66)
@@ -444,6 +541,8 @@ function paint(s,L){
  function part(x,y,z,w,h,l,c,r=0,b=0){draw(s.x+x*cos(s.a)-y*sin(s.a),s.y+y*cos(s.a)+x*sin(s.a),z,w,h,l,c,s.a+r,b)}
  part(0,-.14,0,3.12,.42,1.58,dark)
  part(0,.1,0,3.27,.52,1.64,orange)
+ part(-.12,.025,.838,2.44,.084,.035,0xffd675)
+ part(-.35,.2,.85,.19,.05,.04,dark)
  part(-.24,.64,0,1.74,.81,1.49,orange)
  for(let j of [-1,1]){
  part(-.24+j*.405,.68,.76,.71,.56,.05,0x214760)
@@ -451,6 +550,10 @@ function paint(s,L){
  let h=(mode=='garage'||mode=='stand')?.62:s.wheels[(j+1)/2]
  part(j*1.03,-h/2,.84,.14,h,.11,L[4]?0xffda49:0xadbacc)
  for(let k of [-1,1])part(j*1.03,-h,k*.8,1.04,1.04,.46+L[3]*.04,dark,+(s.roll?.[(j+1)/2]||0),1)
+ for(let q=0;q<14;q++){
+  let a=q*PI/7+(s.roll?.[(j+1)/2]||0)
+  part(j*1.03+.474*cos(a),-h+.474*sin(a),1.054+.02*L[3],.09,.135,.052,0x314052,a)
+ }
  part(j*1.03,-h,1.15,.55,.55,.1,L[2]?0x58ecc4:0xd9e1eb,0,1)
  for(let k=0;k<3;k++)part(j*1.03,-h,1.22,.44,.085,.03,dark,k*PI/3+(s.roll?.[(j+1)/2]||0))
  }
@@ -481,13 +584,13 @@ const drills=[
 ]
 let drill=0,tune=0,slow=false,ready=false
 const presets=['Базовая','Управление +5','Подвеска +5','Тяга +5','Всё +5','Мой гараж']
-function levels(){return test>=51&&tune!==5?[[0,0,0,0,0],[0,0,5,0,0],[0,0,0,0,5],[5,0,0,0,0],[5,5,5,5,5]][tune]:data.L}
+function levels(){return drillId(test)&&tune!==5?[[0,0,0,0,0],[0,0,5,0,0],[0,0,0,0,5],[5,0,0,0,0],[5,5,5,5,5]][tune]:data.L}
 function stand(){
  drill=$('drill').selectedIndex;tune=$('tune').selectedIndex
  run(51+drill)
 }
 function rigMenu(){
- panel.innerHTML='<div class=card><small>ПЕРЕВАЛ　/　PHYSICS V3</small><h2>Испытания</h2><select id=drill>'+drills.map(([title],i)=>'<option '+(i===drill?'selected':'')+'>'+(i+1)+' · '+title+'</option>').join('')+'</select><p id=tip></p><select id=tune>'+presets.map((title,i)=>'<option '+(i===tune?'selected':'')+'>'+title+'</option>').join('')+'</select><button class=go onclick="stand()">На старт →</button><button onclick="screenMode(&quot;garage&quot;)">В гараж</button></div>'
+ panel.innerHTML='<div class=card><small>ПЕРЕВАЛ　/　PHYSICS V4</small><h2>Испытания</h2><select id=drill>'+drills.map(([title],i)=>'<option '+(i===drill?'selected':'')+'>'+(i+1)+' · '+title+'</option>').join('')+'</select><p id=tip></p><select id=tune>'+presets.map((title,i)=>'<option '+(i===tune?'selected':'')+'>'+title+'</option>').join('')+'</select><button class=go onclick="stand()">На старт →</button><button onclick="screenMode(&quot;garage&quot;)">В гараж</button></div>'
  $('drill').onchange=()=>$('tip').textContent=drills[$('drill').selectedIndex][1]
  $('drill').onchange()
 }
@@ -500,8 +603,10 @@ function award(v,label){
  if(!test){data.cash+=v;save()}
  if(v>1){$('toast').innerText=label+'  +'+v;until=s.t+1.15}
 }
+const seasons=['Весна','Лето','Осень','Зима']
+let selectedSeason=-1
 function run(id=0,b=0){
- test=id;B=b;s=start(id?123:crypto.getRandomValues(new Uint32Array(1))[0],id,b);until=0;slowFrames=0;ready=id>=51
+ test=id;B=b;s=start(id?123:crypto.getRandomValues(new Uint32Array(1))[0],id,b);if(selectedSeason>=0)s.season=selectedSeason;until=0;slowFrames=0;ready=drillId(id)
  if(id===55){s.x=8;s.y=2.1;s.cx=9}
  if(id===58||id===59||id===60){s.y=7;s.cy=4;s.w=id===58?0:id===59?-1:1;s.air=.1}
  if(id===61){s.y=3;s.a=PI}
@@ -513,17 +618,21 @@ function buy(j){if(price(j)<=data.cash){data.cash-=price(j);data.L[j]++;save();s
 function screenMode(m){
  mode=m;gas=back=false;$('toast').innerText=''
  $('menu').hidden=m!='play'
- let restart='<button class=go onclick="run()">Новый заезд →</button>',garage='<button onclick="screenMode(\'garage\')">В гараж</button>',lab='<button onclick="screenMode(\'lab\')">Полигон · 50 препятствий</button>'
- let standButton='<button onclick="screenMode(&quot;stand&quot;)">Испытания V3</button>'
+ let restart='<button class=go onclick="run()">Новый заезд →</button>',garage='<button onclick="screenMode(\'garage\')">В гараж</button>',lab='<button onclick="screenMode(\'lab\')">Полигон · 53 препятствия</button>'
+ let standButton='<button onclick="screenMode(&quot;stand&quot;)">Испытания V4</button>'
  if(m==='stand'){test=0;s=start(111);s.y=1.14;rigMenu();return}
  if(m=='garage'){
- s=start(111);s.y=1.14;test=0
+ s=start(111);s.y=1.14;test=0;if(selectedSeason>=0)s.season=selectedSeason
  panel.innerHTML='<div class=card><div class=row><h2>Гараж</h2><small>Рекорд '+floor(data.best)+' м</small></div>'+labels.map((l,j)=>'<button class=row onclick="buy('+j+')" '+(price(j)<=data.cash?'':'disabled')+'><span>'+l+'</span><span>'+'▰'.repeat(data.L[j])+'▱'.repeat(5-data.L[j])+'</span><b>'+(price(j)||'MAX')+'</b></button>').join('')+restart+standButton+lab+'</div>'
+
+ panel.firstElementChild.insertAdjacentHTML('afterbegin','<select id=weather aria-label="Начало года"><option>Сезон · случайный</option>'+seasons.map(t=>'<option>'+t+'</option>').join('')+'</select>')
+ $('weather').selectedIndex=selectedSeason+1
+ $('weather').onchange=()=>{selectedSeason=$('weather').selectedIndex-1;s.season=selectedSeason<0?undefined:selectedSeason}
  }else if(m=='lab'){
- panel.innerHTML='<div class=card><h2>Полигон</h2>Без начисления монет · seed 123<select id=region>'+regions.map((l,i)=>'<option '+(i==B?'selected':'')+'>'+l+'</option>').join('')+'</select><select id=trial>'+names.map((l,i)=>'<option '+(i+1==test?'selected':'')+'>'+(i+1)+' · '+l+'</option>').join('')+'</select><button class=go onclick="run($(\'trial\').selectedIndex+1,$(\'region\').selectedIndex)">Испытать</button>'+garage+'</div>'
+ panel.innerHTML='<div class=card><h2>Полигон</h2>Без начисления монет · seed 123<select id=region>'+regions.map((l,i)=>'<option '+(i==B?'selected':'')+'>'+l+'</option>').join('')+'</select><select id=trial>'+names.map((l,i)=>'<option '+((i<50?i+1:i+13)==test?'selected':'')+'>'+(i+1)+' · '+l+'</option>').join('')+'</select><button class=go onclick="run($(\'trial\').selectedIndex+1+($(\'trial\').selectedIndex>=50?12:0),$(\'region\').selectedIndex)">Испытать</button>'+garage+'</div>'
  }else if(m=='play'){
  panel.innerHTML='<div class="row ped"><button class=stop id=left>◀ Тормоз<br><small>Задний ход</small></button><button class=go id=right>Газ ▶</button></div>'
- if(test>=51){
+ if(drillId(test)){
  panel.insertAdjacentHTML('afterbegin','<div class=row><button onclick="screenMode(&quot;stand&quot;)">Тесты</button><button onclick="run(test)">↻ Снова</button><button id=rate onclick="slow=!slow;this.innerText=slow?&quot;¼×&quot;:&quot;1×&quot;">'+(slow?'¼×':'1×')+'</button></div>')
  if(ready)panel.insertAdjacentHTML('afterbegin','<button id=startRig class=go onclick="ready=false;this.remove()">Старт · '+drills[drill][0]+'</button>')
  }
@@ -532,7 +641,7 @@ function screenMode(m){
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);set(true)}
  el.onlostpointercapture=el.onpointercancel=el.onpointerup=()=>set(false)
  }
- }else panel.innerHTML='<div class=card><h2>'+(m=='pause'?'Пауза':'Авария · '+floor(s.far)+' м')+'</h2>'+(m=='pause'?'<button class=go onclick="screenMode(\'play\')">Продолжить</button>':'')+(test?'<button onclick="run(test,B)">Повторить</button>'+(test>=51?standButton:lab):'')+restart+garage+'</div>'
+ }else panel.innerHTML='<div class=card><h2>'+(m=='pause'?'Пауза':'Авария · '+floor(s.far)+' м')+'</h2>'+(m=='pause'?'<button class=go onclick="screenMode(\'play\')">Продолжить</button>':'')+(test?'<button onclick="run(test,B)">Повторить</button>'+(drillId(test)?standButton:lab):'')+restart+garage+'</div>'
 }
 $('menu').onclick=()=>screenMode('pause')
 onkeydown=e=>{if(ready&&e.key.startsWith('Arrow'))$('startRig')?.click();if(e.key=='ArrowRight')gas=true;if(e.key=='ArrowLeft')back=true}
@@ -541,27 +650,27 @@ onblur=()=>{if(mode=='play')screenMode('pause')}
 let slowFrames=0,last=0,acc=0
 function frame(now){
  if(mode=="play"&&s.t>1.5&&s.t<4&&now-last>48&&++slowFrames===12)renderer.setPixelRatio(min(.8,renderer.getPixelRatio()))
- acc+=min(.13,(now-last)/1000)*(test>=51&&slow?.25:1);last=now
+ acc+=min(.13,(now-last)/1000)*(drillId(test)&&slow?.25:1);last=now
  while(acc>=dt){
  if(mode=='play'&&!ready){
  tick(s,+gas-back,levels(),award)
- if(s.dead||test&&test<51&&s.x>40){
+ if(s.dead||test&&!drillId(test)&&s.x>40){
  if(!test){data.best=max(data.best,s.far);save()}
  screenMode(s.dead?'dead':'lab')
  }}
  acc-=dt}
  let {n,d}=zone(s,s.x)
- $('info').innerHTML=(mode=='garage'||mode=='stand')?'<small>Physics V3</small><br><strong>ПЕРЕВАЛ</strong>':'<strong>'+floor(s.far)+' м</strong>　'+floor(abs(s.v)*3.6)+' км/ч'
+ $('info').innerHTML=(mode=='garage'||mode=='stand')?'<small>Сезоны / 04</small><br><strong>ПЕРЕВАЛ</strong>':'<strong>'+floor(s.far)+' м</strong>　'+floor(abs(s.v)*3.6)+' км/ч'
  $('bank').innerText='● '+data.cash
- $('hint').innerText=!storage?'Хранилище недоступно':(mode=='garage'||mode=='stand')?'':regions[floor(biome(s,s.x))%8]+(d>-16&&d<25?'  /  '+names[n-1]:'')
+ $('hint').innerText=!storage?'Хранилище недоступно':(mode=='garage'||mode=='stand')?'':seasons[Math.round(season(s,s.x))%4]+' · '+regions[floor(biome(s,s.x))%8]+(d>-16&&d<25?'  /  '+titleOf(n):'')
  if(s.t>until)$('toast').innerText=['','Попутный ветер','Дождь · скользко','Золотая полоса ×4'][eventAt(s)]
- if(test>=51){
+ if(drillId(test)){
  let impact={floor:'Днище',bumper:'Бампер',cab:'Кабина',roof:'Крыша'}
- $('bank').innerText='V3'
+ $('bank').innerText='V4'
  $('hint').innerText=drills[drill][0]+' · '+presets[tune]+'\n'+(s.contact&&s.t-s.contactTime<1?impact[s.contact]:s.air>.025?'В воздухе':s.braking?'Торможение':s.v<-.2?'Задний ход':'На колёсах')+'  ·  '+Math.round(Math.atan2(sin(s.a),cos(s.a))*180/PI)+'°  ·  '+s.w.toFixed(1)+' рад/с'
  if(s.t>=until)$('toast').innerText='Сжатие   зад / перед   '+s.wheels.map(h=>Math.round(cl((.75-h)/.54,0,1)*100)+'%').join(' / ')
  }
  paint(s,levels());requestAnimationFrame(frame)
 }
-screenMode('stand');requestAnimationFrame(frame)
+screenMode('garage');requestAnimationFrame(frame)
 </script></html>

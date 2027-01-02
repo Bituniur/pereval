@@ -8,6 +8,7 @@ with sync_playwright() as pw:
  p.on("console",lambda m:errors.append(m.text) if m.type=="error" else None)
  p.on('pageerror',lambda e: print(e))
  p.goto(Path('Pereval.html').resolve().as_uri())
+ p.get_by_text('Испытания V4').tap()
  p.screenshot(path='/tmp/menu.png')
  for i in [0,6,7,8,9,10,11,1,2,3,4,5]:
   p.select_option('#drill',index=i)

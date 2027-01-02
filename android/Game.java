@@ -1,4 +1,4 @@
-package io.github.bituniur.pereval.test;
+package io.github.bituniur.pereval.seasons;
 
 import android.app.Activity;
 import android.os.Bundle;

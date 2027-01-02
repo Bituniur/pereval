@@ -11,13 +11,34 @@ function start(seed,id=0,b=0){
 }
 function rand(s,i){let n=Math.imul(i+173,1597334677)^s.seed;n=Math.imul(n^n>>>16,2246822507);return ((n^n>>>13)>>>0)/4294967296}
 function biome(s,x){return s.b+max(0,x)/275}
+function ease(x){x=cl(x,0,1);return x*x*(3-2*x)}
+function season(s,x){
+ const u=max(0,x)/105+(s.season??floor(rand(s,7313)*4))
+ return floor(u)%4+ease((u-floor(u)-.65)/.35)
+}
+function hills(s,x){
+ // Independent quintic noise bands keep slopes continuous across lattice boundaries.
+ function noise(span,key){
+  const u=x/span,k=floor(u),t=u-k,a=rand(s,key+k),b=rand(s,key+k+1)
+  return (a+(b-a)*t*t*t*(10+t*(6*t-15)))*2-1
+ }
+ let f=biome(s,x),i=floor(f),A=[4,6,9,5,4,3,8,7,4],q=ease((f-i-.65)/.35)
+ let h=A[i%8]*(1-q)+A[i%8+1]*q
+ return ease(x/18)*(h*noise(49,54013)+2.25*noise(21,32767)+.54*noise(7,56322)
+   +(.04+.065*ease(x/220))*noise(2.2,98213)+.019*noise(.92,71912))
+}
 function hill(s,x){
- if(s.id>=51)return 0
- let k=s.seed%1000,f=biome(s,x),i=floor(f),A=[3,6,11,5,4,2,10,7,3],q=cl((f-i-.73)/.27,0,1)
- return cl((x-4)/28,0,1)*((A[i%8]*(1-q)+A[i%8+1]*q)*sin(x*.043+k)+1.2*sin(x*.124+k)+.27*sin(x*.44+k)+.045*sin(x*1.6+k))
+ if(s.id)return 0
+ let {d,n}=zone(s,x),raw=hills(s,x)
+ // Provide a predictable grade at bridges, moving props and takeoffs.
+ if(d< -7||d>34||[36,37,38,39,45,46].includes(n))return raw
+ let centre=x-d+13
+ let w=ease((d+7)/12)*ease((34-d)/13)
+ return raw+(hills(s,centre)-raw)*w*.77
 }
 const P=typeof planck==='undefined'?require('planck'):planck,V=P.Vec2,rigs=new WeakMap()
 function makeRig(s,L){
+ s.parts=[];s.planks=null
  const world=new P.World(V(0,-17)),car=world.createDynamicBody({position:V(s.x,s.y),angle:s.a,bullet:true,angularDamping:.12})
  const rig={world,car,axles:[],ground:world.createBody(),props:new Map(),hit:0}
  function fixture(body,shape,density,tag,friction=.46){
@@ -28,15 +49,15 @@ function makeRig(s,L){
  fixture(car,P.Box(1.635,.26,V(0,.1),0),.55,'bumper')
  fixture(car,P.Box(.88,.4,V(-.24,.67),0),.26,'cab')
  fixture(car,P.Box(.97,.065,V(-.24,1.08),0),.22,'roof')
- const mass=car.getMass(),center=V(-.035,-.065-.012*L[2])
+ const mass=car.getMass(),center=V(-.035,-.018-.015*L[2])
  car.setMassData({mass,center,I:car.getInertia()+mass*center.lengthSquared()})
  car.setLinearVelocity(V(s.v,s.u));car.setAngularVelocity(s.w)
  for(let j of [-1,1]){
   const pos=car.getWorldPoint(V(j*1.03,-.75)),wheel=world.createDynamicBody(pos)
   fixture(wheel,P.Circle(.52),.395,'tyre',1.45)
   wheel.setLinearVelocity(V(s.v,s.u));wheel.setAngularVelocity(-s.v/.52)
-  const joint=world.createJoint(P.WheelJoint({enableMotor:true,frequencyHz:3.52+.19*L[4],dampingRatio:.56+.039*L[4]+.026*L[2]},car,wheel,pos,car.getWorldVector(V(0,1))))
-  world.createJoint(P.RopeJoint({bodyA:car,bodyB:wheel,localAnchorA:V(j*1.03,0),localAnchorB:V(),maxLength:.89}))
+  const joint=world.createJoint(P.WheelJoint({enableMotor:true,frequencyHz:3.29+.17*L[4],dampingRatio:.46+.042*L[4]+.026*L[2]},car,wheel,pos,car.getWorldVector(V(0,1))))
+  world.createJoint(P.RopeJoint({bodyA:car,bodyB:wheel,localAnchorA:V(j*1.03,0),localAnchorB:V(),maxLength:.97}))
   world.createJoint(P.RopeJoint({bodyA:car,bodyB:wheel,localAnchorA:V(j*1.03,-1.2),localAnchorB:V(),maxLength:.99}))
   rig.axles.push({wheel,joint})
  }
@@ -77,13 +98,35 @@ function deck(r,s,z){
  r.world.createJoint(P.RevoluteJoint({},last,r.ground,point(14)))
  r.deck={links,index:z.i};s.planks=links
 }
+function machines(r,s,z){
+ if(r.machineIndex===z.i)return
+ for(let part of s.parts||[])r.world.destroyBody(part.body)
+ s.parts=[];r.machineIndex=z.i
+ let origin=s.x-z.d
+ function add(k,y,w,h,color,density,hinge){
+  let x=origin+k,base=hill(s,x),body=r.world.createDynamicBody({position:V(x,base+y),angularDamping:.6})
+  body.createFixture(P.Box(w/2,h/2),{density,friction:.62,restitution:.12})
+  if(hinge!==undefined)r.world.createJoint(P.RevoluteJoint({},r.ground,body,V(x,base+hinge)))
+  s.parts.push({body,w,h,color,hinge,base,x})
+ }
+ if(z.n===63)for(let k of [6,11,16])add(k,3.46,.26,3.8,0xf08a38,.31,3.9)
+ if(z.n===64)for(let row=0;row<3;row++)for(let j=0;j<4-row;j++)add(10+j*.78+row*.39,.43+row*.76,.74,.72,row%2?0x428394:0xe79543,.19)
+ if(z.n===65)for(let k of [7,15]){
+  add(k,3.46,3.7,.26,0xcc5b35,.24,3.46)
+  add(k,3.46,.26,3.7,0xf4bc42,.24,3.46)
+  let a=s.parts.at(-2).body,b=s.parts.at(-1).body
+  r.world.createJoint(P.WeldJoint({},a,b,a.getPosition()))
+  a.setAngularVelocity(1.3)
+ }
+}
 function track(r,s,ground){
  let k=floor(s.x/3),z=zone(s,s.x),mutable=[7,21,25,26,29,31,33,34,35,42,43,44,49].includes(z.n)&&z.d>-8&&z.d<34
- if(ground===road)deck(r,s,z)
+ if(ground===road){deck(r,s,z);machines(r,s,z)}
  if(k!==r.k||mutable||r.mutable){
   r.mutable=mutable;r.k=k
   let pts=[]
-  for(let j=-24;j<=36;j++){
+  const end=z.n===64?max(36,Math.ceil((s.x-z.d+17-k*3)*4)):36
+  for(let j=-24;j<=end;j++){
    let x=k*3+j*.25
    let d=x-s.x+z.d
    pts.push(V(x,r.deck&&d>5&&d<19?-32:ground(s,x)))
@@ -122,11 +165,17 @@ function drive(s,p,L,ground=hill,e={},award=()=>{}){
  if(p*s.v<-.3)r.stop=.105
  else r.stop=max(0,(r.stop||0)-dt)
  const braking=p&&r.stop>0,limit=p<0?7:15+speed*3
- r.throttle=braking||!p?0:min(1,r.throttle+dt*(4.8+.45*handling))
+ r.throttle=braking||!p?0:min(1,r.throttle+dt*(6+.4*handling))
+ const rpm=cl(abs(s.v)/limit,0,1)
+ // Launch torque fades as wheel speed rises. A slipping tyre unloads independently.
+ const torque=(8.8+power*1.65)*ease(r.throttle)*(1-.68*rpm**1.45)
+ const share=cl(.5+.13*p*(1-rpm)+.08*sin(s.a),.32,.68)
  s.braking=!!braking
- for(let {wheel,joint} of axles){
+ for(let [index,{wheel,joint}] of axles.entries()){
+  const slip=max(0,abs(.52*wheel.getAngularVelocity()+s.v)-2)
+  const axleTorque=2*torque*(index?1-share:share)/(1+.035*slip)
   joint.setMotorSpeed(braking?0:-p*limit/.52)
-  joint.setMaxMotorTorque(s.air>.025?0:braking?12+handling*.6:p?(7.2+power*1.52)*r.throttle:.38)
+  joint.setMaxMotorTorque(s.air>.025?0:braking?12+handling*.6:p?axleTorque:.38)
   // Progressive bump stop. Equal and opposite forces act along the strut.
   const pt=wheel.getPosition(),compression=max(0,.52+car.getLocalPoint(pt).y)
   if(compression>0){
